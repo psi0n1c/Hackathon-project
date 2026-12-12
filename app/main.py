@@ -21,7 +21,7 @@ HERE = os.path.dirname(__file__)
 async def scheduler():
     await asyncio.sleep(5)
     while True:
-        last = db.q1("SELECT started_at FROM runs WHERE status!='running' ORDER BY id DESC LIMIT 1")
+        last = db.q1("SELECT started_at FROM runs WHERE status='done' ORDER BY id DESC LIMIT 1")
         due = True
         if last:
             from datetime import datetime, timezone
