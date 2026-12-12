@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    cpus: 1.0
+    mem_limit: 768m
+    environment:
+      - PORT=8000
+      - DATA_DIR=/app/data
+      - LITELLM_BASE_URL=${LITELLM_BASE_URL:-https://litellm.vezilka.ai/v1}
+      - LITELLM_API_KEY=${LITELLM_API_KEY}
+      - QWEN_MODEL=${QWEN_MODEL:-qwen4-12}
+      - CHECK_INTERVAL_MIN=${CHECK_INTERVAL_MIN:-360}
+    volumes:
+      - ./.stack-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health',timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

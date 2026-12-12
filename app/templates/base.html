@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Монитор на е-услуги{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/">
+      <span class="dot {{ 'dot-bad' if s.broken else 'dot-ok' }}"></span>
+      <span><strong>Монитор на е-услуги</strong><small>Линкови „Аплицирај“ · uslugi.gov.mk</small></span>
+    </a>
+    <nav>
+      <a href="/" class="{{ 'on' if page=='dash' }}">Преглед</a>
+      <a href="/services" class="{{ 'on' if page=='services' }}">Сите услуги</a>
+      <a href="/outbox" class="{{ 'on' if page=='outbox' }}">Известувања{% if s.pending_notifications %} <b class="pill">{{ s.pending_notifications }}</b>{% endif %}</a>
+    </nav>
+  </div>
+</header>
+
+<div class="runbar {{ 'show' if s.running }}" id="runbar">
+  <div class="wrap runbar-in">
+    <span class="spinner"></span>
+    <span id="run-phase">{{ s.run.phase if s.run else '' }}</span>
+    <span class="muted" id="run-count">{% if s.run and s.run.total %}{{ s.run.done }} / {{ s.run.total }}{% endif %}</span>
+    <div class="bar"><i id="run-bar" style="width:{{ (100*s.run.done/s.run.total)|round if s.run and s.run.total else 0 }}%"></i></div>
+  </div>
+</div>
+
+<main class="wrap">
+{% block body %}{% endblock %}
+</main>
+
+<footer class="wrap foot">
+  AJ HACK · VEZILKA 2026 · PoC · AI: {{ s.model }} {% if not s.ai %}(исклучено — нема клуч){% endif %}
+  · Известувањата се во „Известувања“ и не се праќаат автоматски.
+</footer>
+
+<script>
+const wasRunning = {{ 'true' if s.running else 'false' }};
+async function poll(){
+  try{
+    const r = await fetch('/api/status'); const s = await r.json();
+    const bar = document.getElementById('runbar');
+    if (s.running && s.run){
+      bar.classList.add('show');
+      document.getElementById('run-phase').textContent = s.run.phase || '';
+      document.getElementById('run-count').textContent = s.run.total ? `${s.run.done} / ${s.run.total}` : '';
+      document.getElementById('run-bar').style.width = s.run.total ? (100*s.run.done/s.run.total)+'%' : '0%';
+    } else if (wasRunning || bar.classList.contains('show')) { location.reload(); return; }
+  }catch(e){}
+  setTimeout(poll, 3000);
+}
+poll();
+async function runNow(btn){
+  btn.disabled = true; btn.textContent = 'Се проверува…';
+  await fetch('/api/run', {method:'POST'});
+  document.getElementById('runbar').classList.add('show');
+}
+</script>
+</body>
+</html>

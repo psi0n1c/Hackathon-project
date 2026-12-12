@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="head">
+  <div>
+    <h1>Известувања до институциите</h1>
+    <p class="muted">Кога линк ќе престане да работи (или ќе се поправи), qwen4-12 пишува известување до одговорната институција. Во PoC пораките чекаат тука наместо да се праќаат по е-пошта.</p>
+  </div>
+</section>
+{% if not notes %}<div class="card"><p class="muted">Сè уште нема известувања.</p></div>{% endif %}
+{% for n in notes %}
+<article class="card note {{ n.kind }}">
+  <div class="note-head">
+    <div>
+      <div class="muted small">До: <b>{{ n.institution }}</b></div>
+      <h3>{{ n.subject }}</h3>
+      <div class="muted small">{{ n.created_at|ts }} · {{ n.services|length }} услуги · напишано од {{ n.generated_by }}</div>
+    </div>
+    <div class="note-actions">
+      <span class="tag {{ 'bad' if n.kind=='broken' else 'ok' }}">{{ 'Пријава за грешка' if n.kind=='broken' else 'Решено' }}</span>
+      {% if n.status=='pending' %}
+      <form method="post" action="/outbox/{{ n.id }}/sent"><button class="btn small">Означи како пратено</button></form>
+      {% else %}<span class="tag">Пратено</span>{% endif %}
+    </div>
+  </div>
+  <details {{ 'open' if loop.first }}>
+    <summary>Прикажи порака</summary>
+    <pre class="body">{{ n.body }}</pre>
+  </details>
+</article>
+{% endfor %}
+{% endblock %}
