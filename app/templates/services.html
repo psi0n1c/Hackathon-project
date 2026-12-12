@@ -1,34 +1,53 @@
 {% extends "base.html" %}
+{% block crumb %}<a href="/services" style="color:inherit">е-услуги</a>{% if inst_name %} / {{ inst_name|lower }}{% endif %}{% endblock %}
+{% macro qs(p) -%}
+?page={{ p }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}{% if institution %}&institution={{ institution }}{% endif %}
+{%- endmacro %}
 {% block body %}
-<section class="head">
+<section class="pagehead">
   <div>
-    <h1>{{ inst_name or 'Сите е-услуги' }}</h1>
-    <p class="muted">{{ rows|length }} услуги{% if inst_name %} · <a href="/services">сите институции</a>{% endif %}</p>
+    <h1>{{ inst_name or 'Сите Е-услуги' }}</h1>
+    <p class="muted">{{ total }} услуги{% if status %} · {{ 'не работат' if status=='broken' else 'работат' }}{% endif %}{% if q %} · „{{ q }}“{% endif %}</p>
   </div>
+  <form class="searchbox" method="get">
+    {% if institution %}<input type="hidden" name="institution" value="{{ institution }}">{% endif %}
+    <select name="status" onchange="this.form.submit()" aria-label="Статус">
+      <option value="" {{ 'selected' if not status }}>Сите</option>
+      <option value="broken" {{ 'selected' if status=='broken' }}>Не работат</option>
+      <option value="working" {{ 'selected' if status=='working' }}>Работат</option>
+    </select>
+    <input type="search" name="q" value="{{ q }}" placeholder="Пребарај...">
+    <button type="submit" aria-label="Пребарај"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+  </form>
 </section>
-<form class="filters" method="get">
-  {% if institution %}<input type="hidden" name="institution" value="{{ institution }}">{% endif %}
-  <input type="search" name="q" value="{{ q }}" placeholder="Пребарај услуга, институција или линк…">
-  <select name="status" onchange="this.form.submit()">
-    <option value="" {{ 'selected' if not status }}>Сите</option>
-    <option value="broken" {{ 'selected' if status=='broken' }}>Не работат</option>
-    <option value="working" {{ 'selected' if status=='working' }}>Работат</option>
-  </select>
-  <button class="btn ghost">Филтрирај</button>
-</form>
-<div class="card">
-<table>
-  <tr class="th"><td>Статус</td><td>Услуга</td><td>Институција</td><td>Резултат</td></tr>
-  {% for r in rows %}
-  <tr>
-    <td><span class="tag {{ 'bad' if r.status=='broken' else 'ok' }}">{{ 'Не работи' if r.status=='broken' else 'Работи' }}</span></td>
-    <td class="w40"><div class="sname">{{ r.name }}</div>
-      <a class="url" href="{{ r.link }}" target="_blank" rel="noopener">{{ r.link }}</a></td>
-    <td class="small">{{ r.institution|title }}</td>
-    <td><div class="reason">{{ r.reason }}</div>
-      <div class="muted small">{% if r.http_code %}HTTP {{ r.http_code }}{% endif %}{% if r.redirects %} · {{ r.redirects }} пренасочувања{% endif %}{% if r.elapsed_ms %} · {{ r.elapsed_ms }} ms{% endif %} · {{ 'AI (qwen4-12)' if r.method=='ai' else r.method }}</div></td>
-  </tr>
-  {% endfor %}
-</table>
+
+{% for r in rows %}
+<div class="serviceItem {{ 'broken' if r.status=='broken' }}">
+  <div class="info">
+    <h3>{{ r.name }}</h3>
+    <small class="owner">{{ r.institution }}</small>
+    <p class="intro">{{ r.reason }}</p>
+    <div class="meta">{% if r.http_code %}HTTP {{ r.http_code }}{% else %}без одговор{% endif %}{% if r.redirects %} · {{ r.redirects }} пренасочувања{% endif %}{% if r.elapsed_ms %} · {{ r.elapsed_ms }} ms{% endif %} · {{ 'AI (qwen4-12)' if r.method=='ai' else r.method }} · проверено {{ r.last_checked|ts }}</div>
+    <a class="url" href="{{ r.link }}" target="_blank" rel="noopener">{{ r.link }}</a>
+  </div>
+  <div class="actions">
+    <span class="status {{ 'bad' if r.status=='broken' else 'ok' }}" style="justify-content:center">{{ '✕ Не работи' if r.status=='broken' else '✓ Работи' }}</span>
+    <a class="btn" href="{{ r.link }}" target="_blank" rel="noopener">Аплицирај</a>
+  </div>
 </div>
+{% else %}
+<div class="serviceItem"><div class="info"><h3>Нема резултати</h3></div></div>
+{% endfor %}
+
+{% if pages > 1 %}
+<nav class="pager" aria-label="Страници">
+  {% if page > 1 %}<a class="word" href="{{ qs(1) }}">Прва</a><a href="{{ qs(page-1) }}">‹</a>
+  {% else %}<span class="word off">Прва</span><span class="off">‹</span>{% endif %}
+  {% for p in range([1, page-4]|max, [pages, page+5]|min + 1) %}
+    {% if p == page %}<span class="cur">{{ p }}</span>{% else %}<a href="{{ qs(p) }}">{{ p }}</a>{% endif %}
+  {% endfor %}
+  {% if page < pages %}<a href="{{ qs(page+1) }}">›</a><a class="word" href="{{ qs(pages) }}">Последна</a>
+  {% else %}<span class="off">›</span><span class="word off">Последна</span>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

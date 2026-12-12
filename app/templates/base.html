@@ -4,21 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Монитор на е-услуги{% endblock %}</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
-<header class="top">
-  <div class="wrap top-in">
-    <a class="brand" href="/">
-      <span class="dot {{ 'dot-bad' if s.broken else 'dot-ok' }}"></span>
-      <span><strong>Монитор на е-услуги</strong><small>Линкови „Аплицирај“ · uslugi.gov.mk</small></span>
-    </a>
-    <nav>
-      <a href="/" class="{{ 'on' if page=='dash' }}">Преглед</a>
-      <a href="/services" class="{{ 'on' if page=='services' }}">Сите услуги</a>
-      <a href="/outbox" class="{{ 'on' if page=='outbox' }}">Известувања{% if s.pending_notifications %} <b class="pill">{{ s.pending_notifications }}</b>{% endif %}</a>
-    </nav>
+<header>
+  <div class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="/">
+        <span class="mark">e·Монитор<i>.mk</i></span>
+        <span class="sep"></span>
+        <span class="sub">Мониторинг на линковите „Аплицирај“ на Националниот портал за е-услуги</span>
+      </a>
+      <div class="top-right">
+        <span class="top-status"><span class="dot {{ 'dot-bad' if s.broken else 'dot-ok' }}"></span>
+          {% if s.total %}{{ s.working }} / {{ s.total }} линкови работат{% else %}Се подготвува…{% endif %}</span>
+        <button class="top-cta" onclick="runNow(this)" {{ 'disabled' if s.running }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>{{ 'Се проверува…' if s.running else 'Провери сега' }}</span>
+        </button>
+      </div>
+    </div>
   </div>
+  <nav class="navbar">
+    <div class="wrap navbar-in">
+      <a class="nav first {{ 'on' if nav=='dash' }}" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Преглед</a>
+      <a class="nav {{ 'on' if nav=='services' }}" href="/services">Сите Е-услуги</a>
+      <a class="nav {{ 'on' if nav=='institutions' }}" href="/institutions">Институции</a>
+      <a class="nav {{ 'on' if nav=='outbox' }}" href="/outbox">Известувања{% if s.pending_notifications %}<span class="pill">{{ s.pending_notifications }}</span>{% endif %}</a>
+      <form class="navsearch" action="/services" method="get">
+        <input type="search" name="q" placeholder="Пребарај услуга" aria-label="Пребарај услуга">
+        <button type="submit" aria-label="Пребарај"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      </form>
+      <span class="lang">MK</span>
+    </div>
+  </nav>
 </header>
 
 <div class="runbar {{ 'show' if s.running }}" id="runbar">
@@ -31,12 +54,26 @@
 </div>
 
 <main class="wrap">
+  <div class="crumbs">
+    <a href="/" aria-label="Почетна"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></a>
+    &nbsp;/&nbsp; {% block crumb %}преглед{% endblock %}
+  </div>
 {% block body %}{% endblock %}
 </main>
 
-<footer class="wrap foot">
-  AJ HACK · VEZILKA 2026 · PoC · AI: {{ s.model }} {% if not s.ai %}(исклучено — нема клуч){% endif %}
-  · Известувањата се во „Известувања“ и не се праќаат автоматски.
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <div class="mark">e·Монитор<i>.mk</i></div>
+      <a class="chip" href="https://uslugi.gov.mk/services-by-application-type.nspx?serviceApplicationTypeId=1" target="_blank" rel="noopener">uslugi.gov.mk ↗</a>
+      <p class="note-pc">Прототип (AJ HACK · VEZILKA 2026). Не е официјален сервис на uslugi.gov.mk. AI: {{ s.model }}{% if not s.ai %} (исклучено){% endif %}.
+        Известувањата чекаат во „Известувања“ и не се праќаат автоматски.</p>
+    </div>
+    <div class="links">
+      <a href="/">Преглед</a><a href="/services">Сите Е-услуги</a><a href="/institutions">Институции</a>
+      <a href="/outbox">Известувања</a><a href="/api/services">API</a>
+    </div>
+  </div>
 </footer>
 
 <script>
@@ -56,7 +93,7 @@ async function poll(){
 }
 poll();
 async function runNow(btn){
-  btn.disabled = true; btn.textContent = 'Се проверува…';
+  btn.disabled = true; btn.querySelector('span').textContent = 'Се проверува…';
   await fetch('/api/run', {method:'POST'});
   document.getElementById('runbar').classList.add('show');
 }

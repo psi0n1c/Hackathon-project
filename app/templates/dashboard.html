@@ -1,83 +1,81 @@
 {% extends "base.html" %}
+{% block crumb %}преглед{% endblock %}
 {% block body %}
-<section class="head">
+<section class="pagehead">
   <div>
     <h1>Состојба на линковите „Аплицирај“</h1>
-    <p class="muted">Последна завршена проверка: {{ s.last_done.finished_at|ts if s.last_done else 'сè уште нема' }}</p>
+    <p class="muted">Последна завршена проверка: {{ s.last_done.finished_at|ts if s.last_done else 'сè уште нема' }}
+      · автоматска проверка на секои 6 часа</p>
   </div>
-  <button class="btn" onclick="runNow(this)" {{ 'disabled' if s.running }}>{{ 'Се проверува…' if s.running else 'Провери сега' }}</button>
 </section>
 
 {% if not s.total %}
-<div class="card empty">
-  <h2>Првата проверка е во тек</h2>
-  <p class="muted">Ги преземаме сите е-услуги од uslugi.gov.mk и ги отвораме нивните линкови за аплицирање. Страницата ќе се освежи сама.</p>
-</div>
+<div class="serviceItem empty"><div class="info">
+  <h3>Првата проверка е во тек</h3>
+  <p class="intro muted">Ги преземаме сите е-услуги од uslugi.gov.mk и ги отвораме нивните линкови за аплицирање. Страницата ќе се освежи сама.</p>
+</div></div>
 {% else %}
 <section class="kpis">
-  <div class="kpi"><span>Следени услуги</span><b>{{ s.total }}</b></div>
-  <div class="kpi ok"><span>Работат</span><b>{{ s.working }}</b><em>{{ s.uptime_pct }}%</em></div>
+  <div class="kpi"><span>Следени е-услуги</span><b>{{ s.total }}</b></div>
+  <div class="kpi ok"><span>Работат</span><b>{{ s.working }}</b><em>{{ s.uptime_pct }}% достапност</em></div>
   <div class="kpi bad"><span>Не работат</span><b>{{ s.broken }}</b></div>
   <div class="kpi"><span>Засегнати институции</span><b>{{ s.institutions_affected }}</b></div>
-  <div class="kpi"><span>Известувања за праќање</span><b>{{ s.pending_notifications }}</b><a href="/outbox">Отвори →</a></div>
+  <div class="kpi mag"><span>Известувања за праќање</span><b>{{ s.pending_notifications }}</b><a href="/outbox" class="small">Отвори →</a></div>
 </section>
 
 <section class="grid">
   <div>
-    <h2>Неисправни линкови по институција</h2>
-    {% if not groups %}<div class="card"><p>Сите линкови работат. 🎉</p></div>{% endif %}
+    <h2 class="section-title">Неисправни линкови по институција</h2>
+    {% if not groups %}<div class="serviceItem"><div class="info"><h3>Сите линкови работат</h3></div></div>{% endif %}
     {% for (iid, iname), rows in groups.items() %}
-    <div class="card inst">
+    <div class="inst">
       <div class="inst-head">
-        <a href="/services?institution={{ iid }}"><h3>{{ iname }}</h3></a>
-        <span class="tag bad">{{ rows|length }} неисправни</span>
+        <h3><a href="/services?institution={{ iid }}" style="color:inherit">{{ iname }}</a></h3>
+        <span class="status bad">{{ rows|length }} {{ 'неисправен линк' if rows|length == 1 else 'неисправни линкови' }}</span>
       </div>
-      <table>
-        {% for r in rows %}
-        <tr>
-          <td class="w50"><div class="sname">{{ r.name }}</div>
-            <a class="url" href="{{ r.link }}" target="_blank" rel="noopener">{{ r.link }}</a></td>
-          <td><div class="reason">{{ r.reason }}</div>
-            <div class="muted small">{% if r.http_code %}HTTP {{ r.http_code }} · {% endif %}{{ 'AI (qwen4-12)' if r.method=='ai' else r.method }} · од {{ r.since|ts }}</div></td>
-        </tr>
-        {% endfor %}
-      </table>
+      {% for r in rows %}
+      <div class="row">
+        <div class="l"><div class="sname">{{ r.name }}</div>
+          <a class="url small" href="{{ r.link }}" target="_blank" rel="noopener" style="word-break:break-all">{{ r.link }}</a></div>
+        <div class="r"><div style="font-size:14px">{{ r.reason }}</div>
+          <div class="meta">{% if r.http_code %}HTTP {{ r.http_code }} · {% endif %}{{ 'AI (qwen4-12)' if r.method=='ai' else r.method }} · од {{ r.since|ts }}</div></div>
+      </div>
+      {% endfor %}
     </div>
     {% endfor %}
   </div>
 
   <aside>
-    <h2>Институции</h2>
-    <div class="card">
-      <table class="compact">
-        {% for i in institutions %}
-        <tr>
-          <td><a href="/services?institution={{ i.id }}">{{ i.name|title }}</a></td>
-          <td class="num">{% if i.broken %}<span class="tag bad">{{ i.broken }}</span>{% else %}<span class="tag ok">OK</span>{% endif %}</td>
-          <td class="num muted">{{ i.total }}</td>
-        </tr>
-        {% endfor %}
+    <div class="side">
+      <h3>Институции со проблеми</h3>
+      <table>
+        {% for i in institutions if i.broken %}
+        <tr><td><a href="/services?institution={{ i.id }}" style="color:var(--ink2)">{{ i.name }}</a></td>
+          <td class="num"><span class="status bad">{{ i.broken }}</span></td></tr>
+        {% else %}<tr><td class="muted">Нема.</td></tr>{% endfor %}
       </table>
+      <p class="small" style="margin:12px 0 0"><a href="/institutions">Сите институции →</a></p>
     </div>
 
     {% if events %}
-    <h2>Промени</h2>
-    <div class="card">
+    <div class="side">
+      <h3>Последни промени</h3>
       <ul class="events">
       {% for e in events %}
-        <li><span class="tag {{ 'bad' if e.new_status=='broken' else 'ok' }}">{{ 'се расипа' if e.new_status=='broken' else 'поправено' }}</span>
+        <li><span class="status {{ 'bad' if e.new_status=='broken' else 'ok' }}">{{ 'Се расипа' if e.new_status=='broken' else 'Поправено' }}</span>
           {{ e.name }} <span class="muted small">· {{ e.at|ts }}</span></li>
       {% endfor %}
       </ul>
     </div>
     {% endif %}
 
-    <h2>Историја на проверки</h2>
-    <div class="card">
-      <table class="compact">
+    <div class="side">
+      <h3>Историја на проверки</h3>
+      <table>
         <tr class="muted small"><td>Почеток</td><td>Статус</td><td class="num">Работат</td><td class="num">Не</td></tr>
         {% for r in runs %}
-        <tr><td class="small">{{ r.started_at|ts }}</td><td class="small">{{ r.status }}</td>
+        <tr><td class="small">{{ r.started_at|ts }}</td>
+          <td class="small">{{ {'done':'завршена','running':'во тек','failed':'прекината'}.get(r.status, r.status) }}</td>
           <td class="num">{{ r.working or '' }}</td><td class="num">{{ r.broken or '' }}</td></tr>
         {% endfor %}
       </table>

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block crumb %}институции{% endblock %}
+{% block body %}
+<section class="pagehead">
+  <div>
+    <h1>Институции</h1>
+    <p class="muted">{{ institutions|length }} институции со е-услуги на порталот · подредени по број на неисправни линкови</p>
+  </div>
+</section>
+{% for i in institutions %}
+<div class="serviceItem {{ 'broken' if i.broken }}">
+  <div class="info">
+    <h3>{{ i.name }}</h3>
+    <small class="owner">{{ i.total }} е-услуги · {{ i.total - i.broken }} работат{% if i.broken %} · {{ i.broken }} не работат{% endif %}</small>
+    {% if i.pending %}<p class="intro">{{ i.pending }} {{ 'известување чека' if i.pending == 1 else 'известувања чекаат' }} да се пратат до институцијата.</p>{% endif %}
+  </div>
+  <div class="actions">
+    <span class="status {{ 'bad' if i.broken else 'ok' }}" style="justify-content:center">{{ '✕ ' ~ i.broken ~ ' неисправни' if i.broken else '✓ Сите работат' }}</span>
+    <a class="btn" href="/services?institution={{ i.id }}">Детали</a>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

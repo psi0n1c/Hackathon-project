@@ -103,11 +103,11 @@ def dashboard(request: Request):
                      WHERE e.old_status IS NOT NULL ORDER BY e.id DESC LIMIT 15""")
     return tpl.TemplateResponse(request, "dashboard.html", {
         "s": summary(), "groups": groups, "institutions": institutions, "runs": runs, "events": events,
-        "page": "dash"})
+        "nav": "dash"})
 
 
 @app.get("/services", response_class=HTMLResponse)
-def services(request: Request, status: str = "", q: str = "", institution: int | None = None):
+def services(request: Request, status: str = "", q: str = "", institution: int | None = None, page: int = 1):
     sql, args = SERVICE_ROWS + " WHERE 1=1", []
     if status in ("working", "broken"):
         sql += " AND st.status=?"
@@ -121,9 +121,24 @@ def services(request: Request, status: str = "", q: str = "", institution: int |
         rows = [r for r in rows if ql in (r["name"] or "").lower() or ql in (r["institution"] or "").lower()
                 or ql in (r["link"] or "").lower()]
     inst = db.q1("SELECT institution FROM services WHERE institution_id=? LIMIT 1", (institution,)) if institution else None
+    per = 15
+    total = len(rows)
+    pages = max(1, -(-total // per))
+    page = min(max(1, page), pages)
     return tpl.TemplateResponse(request, "services.html", {
-        "s": summary(), "rows": rows, "status": status, "q": q, "institution": institution,
-        "inst_name": inst["institution"] if inst else None, "page": "services"})
+        "s": summary(), "rows": rows[(page - 1) * per: page * per], "total": total, "pages": pages, "page": page,
+        "status": status, "q": q, "institution": institution,
+        "inst_name": inst["institution"] if inst else None, "nav": "services"})
+
+
+@app.get("/institutions", response_class=HTMLResponse)
+def institutions_page(request: Request):
+    rows = db.q("""
+        SELECT s.institution_id id, s.institution name, COUNT(*) total, SUM(st.status='broken') broken,
+               (SELECT COUNT(*) FROM notifications n WHERE n.institution_id=s.institution_id AND n.status='pending') pending
+        FROM services s JOIN service_status st ON st.service_id=s.id
+        GROUP BY s.institution_id ORDER BY broken DESC, total DESC""")
+    return tpl.TemplateResponse(request, "institutions.html", {"s": summary(), "institutions": rows, "nav": "institutions"})
 
 
 @app.get("/outbox", response_class=HTMLResponse)
@@ -131,7 +146,7 @@ def outbox(request: Request):
     notes = db.q("SELECT * FROM notifications ORDER BY id DESC LIMIT 200")
     for n in notes:
         n["services"] = json.loads(n["services_json"] or "[]")
-    return tpl.TemplateResponse(request, "outbox.html", {"s": summary(), "notes": notes, "page": "outbox"})
+    return tpl.TemplateResponse(request, "outbox.html", {"s": summary(), "notes": notes, "nav": "outbox"})
 
 
 @app.post("/outbox/{nid}/sent")
