@@ -23,7 +23,19 @@ def is_running() -> bool:
     return _running.locked()
 
 
+async def safe_check(u: str) -> dict:
+    """check_url with a hard ceiling, so one stuck server can never hang a run."""
+    try:
+        return await asyncio.wait_for(checker.check_url(u), timeout=75)
+    except asyncio.TimeoutError:
+        return {"http_code": None, "final_url": None, "redirects": 0, "elapsed_ms": None,
+                "error": "check timeout", "verdict": "broken", "reason": "Серверот не одговара (истек на време)",
+                "method": "http", "needs_ai": False, "title": "", "text": ""}
+
+
 def _upd(run_id, **kw):
+    if "phase" in kw:
+        log.info("run %s: %s", run_id, kw["phase"])
     sets = ", ".join(f"{k}=?" for k in kw)
     with db.tx() as c:
         c.execute(f"UPDATE runs SET {sets} WHERE id=?", (*kw.values(), run_id))
@@ -39,6 +51,8 @@ async def run_once() -> int | None:
         try:
             await _run(run_id)
             _upd(run_id, status="done", phase="Завршено", finished_at=db.now())
+            r = db.q1("SELECT working, broken FROM runs WHERE id=?", (run_id,))
+            log.info("run %s finished: %s working, %s broken", run_id, r["working"], r["broken"])
         except Exception as e:  # noqa: BLE001
             log.exception("run failed")
             _upd(run_id, status="failed", phase="Грешка", error=str(e)[:500], finished_at=db.now())
@@ -67,7 +81,7 @@ async def _run(run_id: int):
     async def one(u):
         nonlocal done
         async with sem:
-            results[u] = await checker.check_url(u)
+            results[u] = await safe_check(u)
         done += 1
         if done % 5 == 0 or done == len(urls):
             _upd(run_id, done=done)
@@ -81,7 +95,7 @@ async def _run(run_id: int):
         _upd(run_id, phase="Повторна проверка на неисправните линкови", total=len(failed), done=0)
         for i, u in enumerate(failed, 1):
             await asyncio.sleep(2)
-            again = await checker.check_url(u)
+            again = await safe_check(u)
             if again["verdict"] != "broken" or again.get("needs_ai"):
                 again["reason"] = (again.get("reason") or "")
                 again["flaky"] = True

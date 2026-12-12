@@ -24,7 +24,7 @@ def enabled() -> bool:
     return bool(API_KEY)
 
 
-async def chat(messages: list[dict], retries: int = 3, timeout: float = 240) -> str:
+async def chat(messages: list[dict], retries: int = 3, timeout: float = 150) -> str:
     if not enabled():
         raise RuntimeError("LITELLM_API_KEY not set")
     body = {"model": MODEL, "messages": messages, "max_tokens": 32768, "temperature": 0.2}
@@ -33,8 +33,9 @@ async def chat(messages: list[dict], retries: int = 3, timeout: float = 240) -> 
     async with _lock:  # one request in parallel per model
         for attempt in range(retries):
             try:
-                async with httpx.AsyncClient(timeout=timeout) as c:
-                    r = await c.post(f"{BASE_URL}/chat/completions", json=body, headers=headers)
+                async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=15)) as c:
+                    r = await asyncio.wait_for(
+                        c.post(f"{BASE_URL}/chat/completions", json=body, headers=headers), timeout + 20)
                 if r.status_code >= 500 or r.status_code == 429:
                     raise httpx.HTTPStatusError(f"{r.status_code}", request=r.request, response=r)
                 r.raise_for_status()
