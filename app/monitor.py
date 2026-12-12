@@ -74,6 +74,20 @@ async def _run(run_id: int):
 
     await asyncio.gather(*(one(u) for u in urls))
 
+    # 1b) confirm failures: recheck each broken link once, one at a time, after a pause,
+    # so a momentary hiccup doesn't trigger a notification to an institution
+    failed = [u for u, r in results.items() if r["verdict"] == "broken"]
+    if failed:
+        _upd(run_id, phase="Повторна проверка на неисправните линкови", total=len(failed), done=0)
+        for i, u in enumerate(failed, 1):
+            await asyncio.sleep(2)
+            again = await checker.check_url(u)
+            if again["verdict"] != "broken" or again.get("needs_ai"):
+                again["reason"] = (again.get("reason") or "")
+                again["flaky"] = True
+                results[u] = again
+            _upd(run_id, done=i)
+
     # 2) qwen4-12 reviews every page that loaded (catches "soft" errors), one request at a time
     candidates = [u for u, r in results.items() if r.get("needs_ai")]
     if ai.enabled() and candidates:
