@@ -77,4 +77,4 @@ details summary{cursor:pointer;color:#1d4f86;margin-top:10px;font-size:13.5px}
 pre.body{white-space:pre-wrap;font:14px/1.6 "Segoe UI",system-ui,sans-serif;background:#fafbfc;border:1px solid var(--line);border-radius:6px;padding:14px;margin:10px 0 0}
 
 .foot{color:var(--muted);font-size:12.5px;padding:30px 20px}
-@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.top-in{height:auto;padding:10px 20px;flex-wrap:wrap;gap:8px}nav a{margin:0 16px 0 0}.brand small{display:none}.head{flex-direction:column;align-items:flex-start}}
